@@ -56,7 +56,7 @@
   .short-box{ padding:13px 15px; border:1px solid #bbf7d0; background:#f0fdf4;
     border-radius:10px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.92rem;
     line-height:1.65; color:#166534; word-break:break-all; user-select:all; font-weight:600; }
-  .short-box.loading{ color:#6b7280; }
+  .short-box.loading{ color:#6b7280; font-weight:400; }
   .short-box.error{ border-color:#fecaca; background:#fef2f2; color:#dc2626; font-weight:400; }
 
   .hint{ margin-top:22px; padding-top:18px; border-top:1px dashed var(--border);
@@ -110,7 +110,7 @@
     • <b>Google 雲端硬碟圖片</b>：<code>.../file/d/ID/view</code> → 圖片單獨檢視<br>
     <br>
     <b>注意：</b>Google Drive 的圖片與資料夾需設定為「知道連結的使用者可以檢視」。<br>
-    <b>短網址：</b>使用免費公開 API（is.gd / cleanuri.com），需連網且偶爾可能被限流。
+    <b>短網址：</b>優先使用 shrink.site（直接 302 跳轉），失敗時改用 da.gd 備援。
   </div>
 </div>
 
@@ -135,7 +135,7 @@
   var openShortBtn = document.getElementById('openShortBtn');
 
   var HIDE_PARAMS = '?&chrome=false&widget=false&headers=false&gid=';
-  var shortCache = {}; // 相同長網址不重複呼叫
+  var shortCache = {};
 
   function setStatus(msg, type) {
     statusEl.textContent = msg;
@@ -240,7 +240,6 @@
     clearStatus();
     resultEl.classList.remove('show');
     noteEl.classList.remove('show');
-    // 清空短網址區塊
     shortBlock.classList.remove('show');
     shortOutput.textContent = '';
     shortOutput.className = 'short-box';
@@ -291,32 +290,30 @@
     document.body.removeChild(a);
   }
 
-  /* ---------- 產生短網址（is.gd → cleanuri 備援） ---------- */
+  /* ---------- 產生短網址（shrink.site 優先，失敗再用 da.gd） ---------- */
   function shortenUrl(longUrl) {
-    // 1) is.gd
-    return fetch('https://is.gd/create.php?format=json&url=' + encodeURIComponent(longUrl))
+    // 1) 優先使用 shrink.site（直接 302 跳轉）
+    return fetch('https://shrink.site/s?url=' + encodeURIComponent(longUrl))
       .then(function (res) {
-        if (!res.ok) throw new Error('is.gd HTTP ' + res.status);
-        return res.json();
+        if (!res.ok) throw new Error('shrink.site HTTP ' + res.status);
+        return res.text();
       })
-      .then(function (data) {
-        if (data && data.shorturl) return data.shorturl;
-        throw new Error((data && data.errormessage) || 'is.gd 無回應');
+      .then(function (text) {
+        var url = (text || '').trim();
+        if (url && url.indexOf('https://shrink.site/') === 0) return url;
+        throw new Error('shrink.site 回應格式異常');
       })
       .catch(function () {
-        // 2) cleanuri 備援
-        return fetch('https://cleanuri.com/api/v1/shorten', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: 'url=' + encodeURIComponent(longUrl)
-        })
+        // 2) 備援：da.gd
+        return fetch('https://da.gd/s?url=' + encodeURIComponent(longUrl))
           .then(function (res) {
-            if (!res.ok) throw new Error('cleanuri HTTP ' + res.status);
-            return res.json();
+            if (!res.ok) throw new Error('da.gd HTTP ' + res.status);
+            return res.text();
           })
-          .then(function (data) {
-            if (data && data.result_url) return data.result_url;
-            throw new Error('cleanuri 無回應');
+          .then(function (text) {
+            var url = (text || '').trim();
+            if (url && url.indexOf('https://da.gd/') === 0) return url;
+            throw new Error('da.gd 回應格式異常');
           });
       });
   }
@@ -330,7 +327,6 @@
     shortenBtn.disabled = true;
     shortenBtn.textContent = '產生中…';
 
-    // 快取命中
     if (shortCache[longUrl]) {
       showShortResult(shortCache[longUrl]);
       shortenBtn.disabled = false;
