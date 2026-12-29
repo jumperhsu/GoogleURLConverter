@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google 連結轉換器</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
+    --brand:#2563eb; --brand-dark:#1d4ed8; --ok:#059669; --err:#dc2626; --border:#e5e7eb;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; padding:28px 16px 60px; min-height:100vh;
+    background:linear-gradient(180deg,#eef2ff 0%,#f5f7fb 280px);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:var(--text); display:flex; justify-content:center; align-items:flex-start; }
+  .card{ width:100%; max-width:780px; background:var(--card); border-radius:16px;
+    box-shadow:0 10px 30px rgba(15,23,42,.08); padding:28px; }
+  h1{ font-size:1.35rem; margin:0 0 8px; letter-spacing:.5px; }
+  .sub{ color:var(--muted); font-size:.9rem; line-height:1.65; margin:0 0 22px; }
+  .sub code{ background:#f3f4f6; padding:1px 6px; border-radius:5px; font-size:.85em;
+    font-family:ui-monospace,Menlo,Consolas,monospace; }
+  label{ display:block; font-size:.85rem; font-weight:700; margin-bottom:8px; color:#374151; }
+  textarea{ width:100%; min-height:100px; padding:13px 15px; border:1px solid var(--border);
+    border-radius:10px; font-size:.88rem; font-family:ui-monospace,Menlo,Consolas,monospace;
+    line-height:1.6; color:var(--text); resize:vertical; outline:none;
+    transition:border-color .15s, box-shadow .15s; }
+  textarea:focus{ border-color:var(--brand); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+  .actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  button{ border:0; border-radius:10px; padding:11px 22px; font-size:.92rem; font-weight:700;
+    font-family:inherit; cursor:pointer; transition:background .15s, transform .05s, opacity .15s; }
+  button:active{ transform:translateY(1px); }
+  button:disabled{ opacity:.6; cursor:not-allowed; }
+  .btn-primary{ background:var(--brand); color:#fff; }
+  .btn-primary:hover:not(:disabled){ background:var(--brand-dark); }
+  .btn-ghost{ background:#f3f4f6; color:#374151; }
+  .btn-ghost:hover:not(:disabled){ background:#e5e7eb; }
+  .status{ margin-top:16px; padding:11px 14px; border-radius:10px; font-size:.87rem;
+    line-height:1.6; display:none; }
+  .status.show{ display:block; }
+  .status.ok{ background:#ecfdf5; color:var(--ok); border:1px solid #a7f3d0; }
+  .status.err{ background:#fef2f2; color:var(--err); border:1px solid #fecaca; }
+  .result{ margin-top:20px; display:none; }
+  .result.show{ display:block; }
+  .result-label{ font-size:.85rem; font-weight:700; color:#374151; margin-bottom:8px; }
+  .result-box{ padding:13px 15px; border:1px solid #bfdbfe; background:#eff6ff;
+    border-radius:10px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.86rem;
+    line-height:1.65; color:#1e3a8a; word-break:break-all; user-select:all; }
+  .result-note{ margin-top:10px; padding:9px 13px; background:#fffbeb; border:1px solid #fde68a;
+    border-radius:8px; font-size:.82rem; color:#92400e; line-height:1.6; display:none; }
+  .result-note.show{ display:block; }
+
+  /* 短網址區塊 */
+  .short-block{ margin-top:22px; padding-top:20px; border-top:1px dashed var(--border); display:none; }
+  .short-block.show{ display:block; }
+  .short-box{ padding:13px 15px; border:1px solid #bbf7d0; background:#f0fdf4;
+    border-radius:10px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.92rem;
+    line-height:1.65; color:#166534; word-break:break-all; user-select:all; font-weight:600; }
+  .short-box.loading{ color:#6b7280; }
+  .short-box.error{ border-color:#fecaca; background:#fef2f2; color:#dc2626; font-weight:400; }
+
+  .hint{ margin-top:22px; padding-top:18px; border-top:1px dashed var(--border);
+    color:var(--muted); font-size:.82rem; line-height:1.75; }
+  .hint b{ color:#374151; }
+  .hint code{ background:#f3f4f6; padding:1px 5px; border-radius:4px; font-size:.9em;
+    font-family:ui-monospace,Menlo,Consolas,monospace; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🔗 Google 連結轉換器</h1>
+  <p class="sub">
+    貼上 Google 連結，按下<b>轉換</b>。系統會自動判斷連結類型：
+    Google 試算表 → 嵌入連結；Google Drive 資料夾 → 資料夾單獨檢視；
+    Google Drive 圖片 → 圖片單獨檢視。轉換後可再產生短網址。
+  </p>
+  <label for="input">原始連結</label>
+  <textarea id="input" spellcheck="false"
+    placeholder="https://docs.google.com/spreadsheets/d/e/2PACX-1vSZOGx21fzIQRxoey31Vn_VvRuAd-73n26NNnOnMhtTN4doJ_nswrQf0h9rVLjZ8wz0wpTP_jXGgADI/pubhtml#gid=0"></textarea>
+  <div class="actions">
+    <button class="btn-primary" id="convertBtn">轉換</button>
+    <button class="btn-ghost" id="clearBtn">清除</button>
+  </div>
+  <div class="status" id="status"></div>
+  <div class="result" id="result">
+    <div class="result-label">轉換結果</div>
+    <div class="result-box" id="output"></div>
+    <div class="result-note" id="note"></div>
+    <div class="actions">
+      <button class="btn-primary" id="copyBtn">複製連結</button>
+      <button class="btn-ghost" id="openBtn">開啟連結</button>
+      <button class="btn-ghost" id="shortenBtn">產生短網址</button>
+    </div>
+
+    <div class="short-block" id="shortBlock">
+      <div class="result-label">短網址</div>
+      <div class="short-box" id="shortOutput"></div>
+      <div class="actions" id="shortActions" style="display:none">
+        <button class="btn-primary" id="copyShortBtn">複製短網址</button>
+        <button class="btn-ghost" id="openShortBtn">開啟短網址</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    <b>支援的連結類型：</b><br>
+    • <b>Google 試算表（發布到網路）</b>：<code>.../pubhtml#gid=0</code> → 隱藏介面的嵌入連結<br>
+    • <b>Google 試算表（編輯連結）</b>：<code>.../edit?gid=0</code> → 嵌入連結<br>
+    • <b>Google 雲端硬碟資料夾</b>：<code>.../drive/folders/ID</code> → 資料夾單獨檢視<br>
+    • <b>Google 雲端硬碟圖片</b>：<code>.../file/d/ID/view</code> → 圖片單獨檢視<br>
+    <br>
+    <b>注意：</b>Google Drive 的圖片與資料夾需設定為「知道連結的使用者可以檢視」。<br>
+    <b>短網址：</b>使用免費公開 API（is.gd / cleanuri.com），需連網且偶爾可能被限流。
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var inputEl = document.getElementById('input');
+  var convertBtn = document.getElementById('convertBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var statusEl = document.getElementById('status');
+  var resultEl = document.getElementById('result');
+  var outputEl = document.getElementById('output');
+  var noteEl = document.getElementById('note');
+  var copyBtn = document.getElementById('copyBtn');
+  var openBtn = document.getElementById('openBtn');
+  var shortenBtn = document.getElementById('shortenBtn');
+  var shortBlock = document.getElementById('shortBlock');
+  var shortOutput = document.getElementById('shortOutput');
+  var shortActions = document.getElementById('shortActions');
+  var copyShortBtn = document.getElementById('copyShortBtn');
+  var openShortBtn = document.getElementById('openShortBtn');
+
+  var HIDE_PARAMS = '?&chrome=false&widget=false&headers=false&gid=';
+  var shortCache = {}; // 相同長網址不重複呼叫
+
+  function setStatus(msg, type) {
+    statusEl.textContent = msg;
+    statusEl.className = 'status show ' + type;
+  }
+  function clearStatus() {
+    statusEl.textContent = '';
+    statusEl.className = 'status';
+  }
+
+  function getGid(url) {
+    var parts = [url.hash, url.search];
+    for (var i = 0; i < parts.length; i++) {
+      var part = (parts[i] || '').replace(/^[?#]/, '');
+      var m = part.match(/(?:^|&)gid=(\d+)/);
+      if (m) return m[1];
+    }
+    return '0';
+  }
+
+  function convert(rawInput) {
+    var raw = String(rawInput || '').trim();
+    if (!raw) return { ok: false, msg: '請先輸入或貼上連結。' };
+
+    var s = raw;
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) s = 'https://' + s;
+
+    var url;
+    try { url = new URL(s); }
+    catch (e) { return { ok: false, msg: '網址格式不正確，請確認後再試一次。' }; }
+
+    var host = url.hostname.toLowerCase();
+    var path = url.pathname.replace(/\/+$/, '');
+    var gid = getGid(url);
+
+    /* ========== Google Drive ========== */
+    if (host === 'drive.google.com') {
+      var folderMatch = path.match(/^\/drive\/(?:u\/\d+\/)?folders\/([a-zA-Z0-9_-]+)/);
+      if (folderMatch) {
+        return {
+          ok: true, type: 'drive-folder',
+          url: 'https://drive.google.com/embeddedfolderview?id=' + folderMatch[1] + '#grid',
+          note: '已轉換為資料夾單獨檢視（網格）。'
+        };
+      }
+      var fileMatch = path.match(/^\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch) {
+        return {
+          ok: true, type: 'drive-file',
+          url: 'https://drive.google.com/uc?export=view&id=' + fileMatch[1],
+          note: '已轉換為圖片單獨檢視。'
+        };
+      }
+      if (path === '/open') {
+        var id = url.searchParams.get('id');
+        if (id) {
+          return {
+            ok: true, type: 'drive-file',
+            url: 'https://drive.google.com/uc?export=view&id=' + id,
+            note: '已轉換為圖片單獨檢視（若為資料夾，請改用資料夾連結）。'
+          };
+        }
+      }
+      return { ok: false, msg: '不支援的 Google Drive 連結格式。' };
+    }
+
+    /* ========== Google Docs / Sheets ========== */
+    if (host === 'docs.google.com') {
+      if (/^\/spreadsheets\/d\/e\/[a-zA-Z0-9_-]+\/pubhtml$/i.test(path)) {
+        return {
+          ok: true, type: 'sheets-pub',
+          url: url.origin + path + HIDE_PARAMS + gid,
+          note: '已轉換為隱藏介面的嵌入連結。'
+        };
+      }
+      var editMatch = path.match(/^\/spreadsheets\/d\/([a-zA-Z0-9_-]+)\/edit/);
+      if (editMatch) {
+        return {
+          ok: true, type: 'sheets-edit',
+          url: 'https://docs.google.com/spreadsheets/d/' + editMatch[1] +
+               '/pubhtml' + HIDE_PARAMS + gid,
+          note: '已轉換為嵌入連結。若檔案尚未發布到網路，請先至「檔案 → 共用 → 發布到網路」。'
+        };
+      }
+      if (/^\/spreadsheets\/d\/[a-zA-Z0-9_-]+\/pubhtml$/i.test(path)) {
+        return {
+          ok: true, type: 'sheets-pub',
+          url: url.origin + path + HIDE_PARAMS + gid,
+          note: '已轉換為隱藏介面的嵌入連結。'
+        };
+      }
+      return { ok: false, msg: '不支援的 Google Docs 連結格式。目前僅支援 Google 試算表連結。' };
+    }
+
+    if (/(^|\.)google\.com$/.test(host)) {
+      return { ok: false, msg: '無法識別此 Google 連結類型。' };
+    }
+    return { ok: false, msg: '這不是 Google 的連結。' };
+  }
+
+  function handleConvert() {
+    clearStatus();
+    resultEl.classList.remove('show');
+    noteEl.classList.remove('show');
+    // 清空短網址區塊
+    shortBlock.classList.remove('show');
+    shortOutput.textContent = '';
+    shortOutput.className = 'short-box';
+    shortActions.style.display = 'none';
+
+    var r = convert(inputEl.value);
+    if (!r.ok) { setStatus('❌ ' + r.msg, 'err'); return; }
+
+    outputEl.textContent = r.url;
+    noteEl.textContent = r.note || '';
+    noteEl.className = 'result-note' + (r.note ? ' show' : '');
+    resultEl.classList.add('show');
+    setStatus('✅ 轉換完成！', 'ok');
+  }
+
+  /* ---------- 通用複製 ---------- */
+  function copyText(text, btn) {
+    function done() {
+      var original = btn.textContent;
+      btn.textContent = '✓ 已複製';
+      setTimeout(function () { btn.textContent = original; }, 1500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else { fallback(); }
+
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      done();
+    }
+  }
+
+  /* ---------- 通用開啟 ---------- */
+  function openLink(url) {
+    var a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  /* ---------- 產生短網址（is.gd → cleanuri 備援） ---------- */
+  function shortenUrl(longUrl) {
+    // 1) is.gd
+    return fetch('https://is.gd/create.php?format=json&url=' + encodeURIComponent(longUrl))
+      .then(function (res) {
+        if (!res.ok) throw new Error('is.gd HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (data && data.shorturl) return data.shorturl;
+        throw new Error((data && data.errormessage) || 'is.gd 無回應');
+      })
+      .catch(function () {
+        // 2) cleanuri 備援
+        return fetch('https://cleanuri.com/api/v1/shorten', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'url=' + encodeURIComponent(longUrl)
+        })
+          .then(function (res) {
+            if (!res.ok) throw new Error('cleanuri HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (data) {
+            if (data && data.result_url) return data.result_url;
+            throw new Error('cleanuri 無回應');
+          });
+      });
+  }
+
+  function handleShorten() {
+    var longUrl = (outputEl.textContent || '').trim();
+    if (!longUrl) return;
+
+    shortBlock.classList.add('show');
+    shortActions.style.display = 'none';
+    shortenBtn.disabled = true;
+    shortenBtn.textContent = '產生中…';
+
+    // 快取命中
+    if (shortCache[longUrl]) {
+      showShortResult(shortCache[longUrl]);
+      shortenBtn.disabled = false;
+      shortenBtn.textContent = '產生短網址';
+      return;
+    }
+
+    shortOutput.textContent = '⏳ 正在產生短網址，請稍候…';
+    shortOutput.className = 'short-box loading';
+
+    shortenUrl(longUrl)
+      .then(function (shortUrl) {
+        shortCache[longUrl] = shortUrl;
+        showShortResult(shortUrl);
+      })
+      .catch(function (err) {
+        shortOutput.textContent = '❌ 無法產生短網址（' + err.message + '），請稍後再試或手動複製上方連結。';
+        shortOutput.className = 'short-box error';
+        shortActions.style.display = 'none';
+      })
+      .then(function () {
+        shortenBtn.disabled = false;
+        shortenBtn.textContent = '產生短網址';
+      });
+  }
+
+  function showShortResult(shortUrl) {
+    shortOutput.textContent = shortUrl;
+    shortOutput.className = 'short-box';
+    shortActions.style.display = 'flex';
+  }
+
+  function handleClear() {
+    inputEl.value = '';
+    outputEl.textContent = '';
+    noteEl.textContent = '';
+    noteEl.className = 'result-note';
+    resultEl.classList.remove('show');
+    shortBlock.classList.remove('show');
+    shortOutput.textContent = '';
+    shortOutput.className = 'short-box';
+    shortActions.style.display = 'none';
+    clearStatus();
+    inputEl.focus();
+  }
+
+  /* ---------- 事件綁定 ---------- */
+  convertBtn.addEventListener('click', handleConvert);
+  clearBtn.addEventListener('click', handleClear);
+  copyBtn.addEventListener('click', function () {
+    var text = outputEl.textContent;
+    if (text) copyText(text, copyBtn);
+  });
+  openBtn.addEventListener('click', function () {
+    var text = (outputEl.textContent || '').trim();
+    if (text) openLink(text);
+  });
+
+  shortenBtn.addEventListener('click', handleShorten);
+
+  copyShortBtn.addEventListener('click', function () {
+    var text = shortOutput.textContent;
+    if (text) copyText(text, copyShortBtn);
+  });
+  openShortBtn.addEventListener('click', function () {
+    var text = (shortOutput.textContent || '').trim();
+    if (text && !/^❌|^⏳/.test(text)) openLink(text);
+  });
+
+  inputEl.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      handleConvert();
+    }
+  });
+
+  inputEl.addEventListener('paste', function () {
+    setTimeout(function () { if (inputEl.value.trim()) handleConvert(); }, 10);
+  });
+})();
+</script>
+</body>
+</html>
